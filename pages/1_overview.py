@@ -78,7 +78,6 @@ else:
 fig.update_traces(hovertemplate=hover)
 fig.update_layout(**PLOT_LAYOUT)
 st.plotly_chart(fig, width="stretch")
-st.caption(f"{yearly.index.max()} is a partial year if it is 2026 (data through Dec 14).")
 
 with st.expander("Download the filtered data"):
     st.download_button("Download CSV", f.drop(columns=["description"]).to_csv(index=False), "mesa_permits_filtered.csv", "text/csv")
