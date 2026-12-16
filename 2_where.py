@@ -1,10 +1,22 @@
+import pandas as pd
 import plotly.express as px
+import pydeck as pdk
 import streamlit as st
 
 from common import CATEGORY_COLORS, DISTRICTS, PLOT_LAYOUT, apply_filters, fmt_int, load_data, require_rows
 
 MAX_MAP_POINTS = 15_000
-MAP_STYLE = "carto-positron"
+MESA = {"latitude": 33.395, "longitude": -111.74, "zoom": 10.3}
+POINT_COLORS = {
+    "district": {"District 1": "#1F77B4", "District 2": "#FF7F0E", "District 3": "#2CA02C", "District 4": "#D62728",
+                 "District 5": "#9467BD", "District 6": "#8C564B", "Unassigned": "#7F7F7F"},
+    "category": CATEGORY_COLORS,
+    "state": {"Finaled": "#2E86AB", "Open": "#E4572E"},
+}
+
+
+def rgb(hex_color):
+    return [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
 
 df = load_data()
 years, districts, categories = st.session_state["filters"]
@@ -22,19 +34,27 @@ color_col = {"Council district": "district", "Permit type": "category", "Open or
 if len(pts) > MAX_MAP_POINTS:
     st.caption(f"Showing a random {MAX_MAP_POINTS:,} of {len(pts):,} permits to keep the map fast.")
     pts = pts.sample(MAX_MAP_POINTS, random_state=1)
-fig = px.scatter_map(
-    pts, lat="lat", lon="lon", color=color_col, zoom=10.3, height=560,
-    center={"lat": 33.395, "lon": -111.74},  # Mesa; without this Plotly centers on 0, 0
-    color_discrete_map=CATEGORY_COLORS if color_col == "category" else None,
-    category_orders={"district": DISTRICTS},
-    hover_name="address",
-    hover_data={"permit_number": True, "issued": "|%b %d, %Y", "contractor": True, "description": True,
-                "lat": False, "lon": False, color_col: True},
-    map_style=MAP_STYLE,
+colors = POINT_COLORS[color_col]
+shown = [k for k in colors if k in set(pts[color_col].astype(str))]
+st.markdown("  ".join(f'<span style="color:{colors[k]};font-size:20px">●</span> {k}' for k in shown), unsafe_allow_html=True)
+map_df = pd.DataFrame({
+    "lat": pts["lat"], "lon": pts["lon"],
+    "color": pts[color_col].astype(str).map(lambda v: rgb(colors.get(v, "#7F7F7F"))),
+    "address": pts["address"].fillna("No address").astype(str),
+    "permit": pts["permit_number"].astype(str),
+    "issued": pts["issued"].dt.strftime("%b %d, %Y"),
+    "contractor": pts["contractor"].fillna("Contractor not listed").astype(str),
+    "group": pts[color_col].astype(str),
+    "description": pts["description"].fillna("").astype(str),
+})
+layer = pdk.Layer("ScatterplotLayer", data=map_df, get_position=["lon", "lat"], get_fill_color="color",
+                  get_radius=70, radius_min_pixels=3, radius_max_pixels=9, opacity=0.75, pickable=True)
+deck = pdk.Deck(
+    layers=[layer], initial_view_state=pdk.ViewState(**MESA), map_provider="carto", map_style="light",
+    tooltip={"html": "<b>{address}</b><br/>{permit} · issued {issued}<br/>{contractor}<br/>{group}<br/><i>{description}</i>",
+             "style": {"fontSize": "13px", "maxWidth": "360px"}},
 )
-fig.update_traces(marker=dict(size=6, opacity=0.7))
-fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), legend_title_text="")
-st.plotly_chart(fig, width="stretch")
+st.pydeck_chart(deck, height=560)
 
 # District bar
 left, right = st.columns(2)
