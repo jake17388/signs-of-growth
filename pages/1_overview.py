@@ -31,6 +31,8 @@ if smooth:
     monthly["permits"] = monthly.groupby("category", observed=True)["permits"].transform(lambda s: s.rolling(12, min_periods=6).mean())
 fig = px.line(monthly, x="issued", y="permits", color="category", color_discrete_map=CATEGORY_COLORS,
               labels={"issued": "", "permits": "Permits per month"})
+fig.update_traces(hovertemplate="%{fullData.name}: %{y:.1f} permits<extra></extra>")
+fig.update_xaxes(hoverformat="%b %Y")
 fig.update_layout(**PLOT_LAYOUT)
 st.plotly_chart(fig, width="stretch")
 
@@ -48,6 +50,7 @@ else:
                  color_discrete_map=CATEGORY_COLORS, category_orders={"month_name": MONTHS},
                  labels={"month_name": "", "index": "Index (100 = average month)"})
     fig.add_hline(y=100, line_dash="dot", line_color="gray")
+    fig.update_traces(hovertemplate="%{fullData.name}: %{y:.0f}<extra></extra>")
     fig.update_layout(**PLOT_LAYOUT)
     st.plotly_chart(fig, width="stretch")
 
@@ -56,6 +59,7 @@ st.subheader("Sign permits vs. commercial and residential construction")
 all_types = apply_filters(df, years, districts)
 yearly = all_types.groupby(["year", "category"], observed=True).size().unstack()
 view = st.radio("View", ["Indexed to first year (=100)", "Raw counts", "Sign permits per 100 commercial permits"], horizontal=True)
+hover = "%{fullData.name}: %{y:,.0f} permits<extra></extra>"
 if view == "Raw counts":
     fig = px.line(yearly.reset_index().melt("year", value_name="permits"), x="year", y="permits", color="category",
                   color_discrete_map=CATEGORY_COLORS, markers=True, labels={"year": "", "permits": "Permits issued"})
@@ -65,10 +69,13 @@ elif view.startswith("Indexed"):
                   color_discrete_map=CATEGORY_COLORS, markers=True,
                   labels={"year": "", "index": f"Index ({yearly.index[0]} = 100)"})
     fig.add_hline(y=100, line_dash="dot", line_color="gray")
+    hover = "%{fullData.name}: %{y:.0f}<extra></extra>"
 else:
     ratio = (yearly["Sign"] / yearly["Commercial"] * 100).rename("ratio").reset_index()
     fig = px.bar(ratio, x="year", y="ratio", color_discrete_sequence=[CATEGORY_COLORS["Sign"]],
                  labels={"year": "", "ratio": "Sign permits per 100 commercial permits"})
+    hover = "%{y:.1f} sign permits per 100 commercial<extra></extra>"
+fig.update_traces(hovertemplate=hover)
 fig.update_layout(**PLOT_LAYOUT)
 st.plotly_chart(fig, width="stretch")
 st.caption(f"{yearly.index.max()} is a partial year if it is 2026 (data through Dec 14).")

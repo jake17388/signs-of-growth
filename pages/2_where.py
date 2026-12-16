@@ -1,10 +1,23 @@
+import pandas as pd
 import plotly.express as px
+import pydeck as pdk
 import streamlit as st
 
 from common import CATEGORY_COLORS, DISTRICTS, PLOT_LAYOUT, apply_filters, fmt_int, load_data, require_rows
 
 MAX_MAP_POINTS = 15_000
-MAP_STYLE = "carto-positron"
+# Opens on 4049 E Presidio St, Mesa (location taken from that address's permits in the dataset)
+MAP_VIEW = {"latitude": 33.471932, "longitude": -111.742910, "zoom": 10.6}
+POINT_COLORS = {
+    "district": {"District 1": "#1F77B4", "District 2": "#FF7F0E", "District 3": "#2CA02C", "District 4": "#D62728",
+                 "District 5": "#9467BD", "District 6": "#8C564B", "Unassigned": "#7F7F7F"},
+    "category": CATEGORY_COLORS,
+    "state": {"Finaled": "#2E86AB", "Open": "#E4572E"},
+}
+
+
+def rgb(hex_color):
+    return [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
 
 df = load_data()
 years, districts, categories = st.session_state["filters"]
@@ -22,18 +35,32 @@ color_col = {"Council district": "district", "Permit type": "category", "Open or
 if len(pts) > MAX_MAP_POINTS:
     st.caption(f"Showing a random {MAX_MAP_POINTS:,} of {len(pts):,} permits to keep the map fast.")
     pts = pts.sample(MAX_MAP_POINTS, random_state=1)
-fig = px.scatter_map(
-    pts, lat="lat", lon="lon", color=color_col, zoom=10.3, height=560,
-    color_discrete_map=CATEGORY_COLORS if color_col == "category" else None,
-    category_orders={"district": DISTRICTS},
-    hover_name="address",
-    hover_data={"permit_number": True, "issued": "|%b %d, %Y", "contractor": True, "description": True,
-                "lat": False, "lon": False, color_col: True},
-    map_style=MAP_STYLE,
+colors = POINT_COLORS[color_col]
+shown = [k for k in colors if k in set(pts[color_col].astype(str))]
+st.markdown("  ".join(f'<span style="color:{colors[k]};font-size:20px">●</span> {k}' for k in shown), unsafe_allow_html=True)
+map_df = pd.DataFrame({
+    "lat": pts["lat"], "lon": pts["lon"],
+    "color": pts[color_col].astype(str).map(lambda v: rgb(colors.get(v, "#7F7F7F"))),
+    "address": pts["address"].fillna("No address").astype(str),
+    "permit": pts["permit_number"].astype(str),
+    "issued": pts["issued"].dt.strftime("%b %d, %Y"),
+    "contractor": pts["contractor"].fillna("Contractor not listed").astype(str),
+    "group": pts[color_col].astype(str),
+    "description": pts["description"].fillna("").astype(str).map(lambda s: s if len(s) <= 140 else s[:137].rstrip() + "..."),
+})
+layer = pdk.Layer("ScatterplotLayer", data=map_df, get_position=["lon", "lat"], get_fill_color="color",
+                  get_radius=110, radius_min_pixels=5, radius_max_pixels=14, opacity=0.85,
+                  stroked=True, get_line_color=[255, 255, 255], line_width_min_pixels=1, pickable=True, auto_highlight=True)
+deck = pdk.Deck(
+    layers=[layer], initial_view_state=pdk.ViewState(**MAP_VIEW), map_provider="carto", map_style="light",
+    tooltip={"html": "<div style='font-size:16px;font-weight:700;margin-bottom:4px'>{address}</div>"
+                     "<div>{permit} &middot; issued {issued}</div><div><b>{contractor}</b></div><div>{group}</div>"
+                     "<div style='margin-top:6px;color:#4A5162'>{description}</div>",
+             "style": {"backgroundColor": "#FFFFFF", "color": "#161B26", "fontSize": "14px", "lineHeight": "1.4",
+                       "padding": "10px 12px", "borderRadius": "6px", "maxWidth": "380px", "whiteSpace": "normal",
+                       "boxShadow": "0 2px 10px rgba(0,0,0,0.35)"}},
 )
-fig.update_traces(marker=dict(size=6, opacity=0.7))
-fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), legend_title_text="")
-st.plotly_chart(fig, width="stretch")
+st.pydeck_chart(deck, height=560)
 
 # District bar
 left, right = st.columns(2)
