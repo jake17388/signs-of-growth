@@ -65,12 +65,12 @@ st.pydeck_chart(deck, height=560)
 # District bar
 left, right = st.columns(2)
 with left:
-    st.subheader("Permits by council district")
+    st.subheader("Sign permits by council district")
     by_d = f.groupby(["district", "category"], observed=True).size().rename("permits").reset_index()
     fig = px.bar(by_d, x="permits", y="district", color="category", orientation="h",
                  color_discrete_map=CATEGORY_COLORS, category_orders={"district": DISTRICTS},
                  labels={"permits": "Permits issued", "district": ""})
-    fig.update_layout(**{**PLOT_LAYOUT, "hovermode": "closest"})
+    fig.update_layout(**{**PLOT_LAYOUT, "hovermode": "closest"}, showlegend=False)
     st.plotly_chart(fig, width="stretch")
 
 # Sign mix and contractors only make sense for sign permits
