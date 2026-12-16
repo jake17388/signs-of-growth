@@ -6,7 +6,8 @@ import streamlit as st
 from common import CATEGORY_COLORS, DISTRICTS, PLOT_LAYOUT, apply_filters, fmt_int, load_data, require_rows
 
 MAX_MAP_POINTS = 15_000
-MESA = {"latitude": 33.395, "longitude": -111.74, "zoom": 10.3}
+# Opens on 4049 E Presidio St, Mesa (location taken from that address's permits in the dataset)
+MAP_VIEW = {"latitude": 33.471932, "longitude": -111.742910, "zoom": 10.6}
 POINT_COLORS = {
     "district": {"District 1": "#1F77B4", "District 2": "#FF7F0E", "District 3": "#2CA02C", "District 4": "#D62728",
                  "District 5": "#9467BD", "District 6": "#8C564B", "Unassigned": "#7F7F7F"},
@@ -45,14 +46,19 @@ map_df = pd.DataFrame({
     "issued": pts["issued"].dt.strftime("%b %d, %Y"),
     "contractor": pts["contractor"].fillna("Contractor not listed").astype(str),
     "group": pts[color_col].astype(str),
-    "description": pts["description"].fillna("").astype(str),
+    "description": pts["description"].fillna("").astype(str).map(lambda s: s if len(s) <= 140 else s[:137].rstrip() + "..."),
 })
 layer = pdk.Layer("ScatterplotLayer", data=map_df, get_position=["lon", "lat"], get_fill_color="color",
-                  get_radius=70, radius_min_pixels=3, radius_max_pixels=9, opacity=0.75, pickable=True)
+                  get_radius=110, radius_min_pixels=5, radius_max_pixels=14, opacity=0.85,
+                  stroked=True, get_line_color=[255, 255, 255], line_width_min_pixels=1, pickable=True, auto_highlight=True)
 deck = pdk.Deck(
-    layers=[layer], initial_view_state=pdk.ViewState(**MESA), map_provider="carto", map_style="light",
-    tooltip={"html": "<b>{address}</b><br/>{permit} · issued {issued}<br/>{contractor}<br/>{group}<br/><i>{description}</i>",
-             "style": {"fontSize": "13px", "maxWidth": "360px"}},
+    layers=[layer], initial_view_state=pdk.ViewState(**MAP_VIEW), map_provider="carto", map_style="light",
+    tooltip={"html": "<div style='font-size:16px;font-weight:700;margin-bottom:4px'>{address}</div>"
+                     "<div>{permit} &middot; issued {issued}</div><div><b>{contractor}</b></div><div>{group}</div>"
+                     "<div style='margin-top:6px;color:#4A5162'>{description}</div>",
+             "style": {"backgroundColor": "#FFFFFF", "color": "#161B26", "fontSize": "14px", "lineHeight": "1.4",
+                       "padding": "10px 12px", "borderRadius": "6px", "maxWidth": "380px", "whiteSpace": "normal",
+                       "boxShadow": "0 2px 10px rgba(0,0,0,0.35)"}},
 )
 st.pydeck_chart(deck, height=560)
 
