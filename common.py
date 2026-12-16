@@ -29,12 +29,9 @@ def sidebar_filters(df):
         (int(df["year"].min()), int(df["year"].max())), key="years",
     )
     districts = st.sidebar.multiselect("Council district", DISTRICTS, default=DISTRICTS, key="districts")
-    categories = st.sidebar.multiselect(
-        "Permit type", list(CATEGORY_COLORS), default=["Sign"], key="categories",
-        help="Most charts follow this filter. The comparison chart on Overview always shows all three types.",
-    )
+    st.sidebar.caption("All charts show sign permits. Commercial and residential permits appear only as benchmarks.")
     st.sidebar.caption(SOURCE_NOTE)
-    return years, districts, categories
+    return years, districts, ["Sign"]
 
 
 def apply_filters(df, years, districts, categories=None):
