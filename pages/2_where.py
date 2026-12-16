@@ -29,9 +29,9 @@ require_rows(f)
 # Map
 st.subheader("Permit locations")
 pts = f.dropna(subset=["lat", "lon"])
-color_by = st.radio("Color points by", ["Council district", "Permit type", "Open or finaled"], horizontal=True)
+color_by = st.radio("Color points by", ["Council district", "Open or finaled"], horizontal=True)
 pts = pts.assign(state=pts["is_open"].map({True: "Open", False: "Finaled"}))
-color_col = {"Council district": "district", "Permit type": "category", "Open or finaled": "state"}[color_by]
+color_col = {"Council district": "district", "Open or finaled": "state"}[color_by]
 if len(pts) > MAX_MAP_POINTS:
     st.caption(f"Showing a random {MAX_MAP_POINTS:,} of {len(pts):,} permits to keep the map fast.")
     pts = pts.sample(MAX_MAP_POINTS, random_state=1)
